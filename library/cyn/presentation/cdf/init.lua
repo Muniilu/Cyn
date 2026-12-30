@@ -1,19 +1,25 @@
+local path = require("cyn.presentation.cdf.path")
+
 ---@class cyn.cdf.file<T>
 ---@field data T Parsed CDF data.
 ---@field _map table<string, table> Named CDF blocks.
+
+---@class cyn.cdf.binding
+---@field block_id string|integer|table
+---@field obj table
 
 ---@class cyn.cdf
 local M = {
     loaded_files = {},
     cached_strings = {},
-    ---@type table<string, fun(relative_path:string)[]>
+    ---@type table<string, (fun(relative_path:string)|cyn.cdf.binding)[]>
     change_listeners = {},
     parser = require("cyn.presentation.cdf.parser"),
     writer = require("cyn.presentation.cdf.writer")
 }
 
 function M.cache_key(relative_path, block_id, key)
-    return string.format("%s|%s|%s", relative_path, tostring(block_id), key)
+    return string.format("%s|%s|%s", path.strip(relative_path), tostring(block_id), key)
 end
 
 local function index_nodes(file_container, node)
@@ -28,21 +34,55 @@ local function index_nodes(file_container, node)
     return file_container
 end
 
----@param relative_path string
----@return cyn.cdf.file
-function M.load_file(relative_path)
-    relative_path = string.format("%s.cdf", relative_path)
+local function navigate(segments, nodes, segment_index)
+    local segment = segments[segment_index]
 
-    if M.loaded_files[relative_path] then
-        return M.loaded_files[relative_path]
+    local target_type, target_name = segment:match("^([%w_]+):([%w_]+)$")
+    if not target_type then
+        for _, node in ipairs(nodes) do
+            if type(node) == "table" and node._name == segment then
+                if segment_index == #segments then
+                    return node
+                end
+                local found = navigate(segments, node, segment_index + 1)
+                if found then return found end
+            end
+        end
+        target_type = segment
     end
 
-    local raw_data, err = M.parser.parse_file(relative_path)
+    for _, node in ipairs(nodes) do
+        if type(node) == "table" and node._type == target_type then
+            if not target_name or node._name == target_name then
+                if segment_index == #segments then
+                    return node
+                end
+                local found = navigate(segments, node, segment_index + 1)
+                if found then return found end
+            end
+        end
+    end
+    return nil
+end
+
+---@param relative_path string Relative path to the cdf file, with or without the `.cdf` extension
+---@return cyn.cdf.file
+function M.load_file(relative_path)
+    relative_path = path.strip(relative_path)
+
+    local cached = M.loaded_files[relative_path]
+
+    if cached then
+        return cached
+    end
+
+    local raw_data, err = M.parser.parse_file(path.with_extension(relative_path))
 
     if err then
         lstg.Log(LOG.ERROR, "[CDF]: " .. err)
-        M.loaded_files[relative_path] = { data = {}, _map = {} }
-        return M.loaded_files[relative_path]
+        cached = { data = {}, _map = {} }
+        M.loaded_files[relative_path] = cached
+        return cached
     end
 
     local file_container = {
@@ -82,73 +122,11 @@ function M.get_block(relative_path, id_or_index)
         end
 
         if #segments > 0 then
-            local function navigate(nodes, segment_index)
-                local segment = segments[segment_index]
-
-                local target_type, target_name = segment:match("^([%w_]+):([%w_]+)$")
-                if not target_type then
-                    for _, node in ipairs(nodes) do
-                        if type(node) == "table" and node._name == segment then
-                            if segment_index == #segments then
-                                return node
-                            end
-                            local found = navigate(node, segment_index + 1)
-                            if found then return found end
-                        end
-                    end
-                    target_type = segment
-                end
-
-                for _, node in ipairs(nodes) do
-                    if type(node) == "table" and node._type == target_type then
-                        if not target_name or node._name == target_name then
-                            if segment_index == #segments then
-                                return node
-                            end
-                            local found = navigate(node, segment_index + 1)
-                            if found then return found end
-                        end
-                    end
-                end
-                return nil
-            end
-
-            return navigate(file.data, 1)
+            return navigate(segments, file.data, 1)
         end
 
         return nil
     end
-end
-
-local function navigate(segments, nodes, segment_index)
-    local segment = segments[segment_index]
-
-    local target_type, target_name = segment:match("^([%w_]+):([%w_]+)$")
-    if not target_type then
-        for _, node in ipairs(nodes) do
-            if type(node) == "table" and node._name == segment then
-                if segment_index == #segments then
-                    return node
-                end
-                local found = navigate(segments, node, segment_index + 1)
-                if found then return found end
-            end
-        end
-        target_type = segment
-    end
-
-    for _, node in ipairs(nodes) do
-        if type(node) == "table" and node._type == target_type then
-            if not target_name or node._name == target_name then
-                if segment_index == #segments then
-                    return node
-                end
-                local found = navigate(segments, node, segment_index + 1)
-                if found then return found end
-            end
-        end
-    end
-    return nil
 end
 
 ---@param relative_path string The relative path to the cdf file (without extension)
@@ -169,9 +147,12 @@ end
 ---notifies any listener registered via `core.cdf.on_change`. Used by the hot-reload system.
 ---@param relative_path string The relative path to the cdf file (without extension)
 function M.invalidate(relative_path)
-    M.loaded_files[string.format("%s.cdf", relative_path)] = nil
+    relative_path = path.strip(relative_path)
+
+    M.loaded_files[relative_path] = nil
 
     local prefix = relative_path .. "|"
+
     for key in pairs(M.cached_strings) do
         if key:sub(1, #prefix) == prefix then
             M.cached_strings[key] = nil
@@ -179,6 +160,7 @@ function M.invalidate(relative_path)
     end
 
     local listeners = M.change_listeners[relative_path]
+
     if listeners then
         for _, callback in ipairs(listeners) do
             callback(relative_path)
@@ -188,15 +170,25 @@ end
 
 ---Registers a callback invoked whenever `relative_path` is reloaded via `M.invalidate`.
 ---@param relative_path string The relative path to the cdf file (without extension)
----@param callback fun(relative_path:string)
+---@param callback fun(relative_path:string)|cyn.cdf.binding
 function M.on_change(relative_path, callback)
+    relative_path = path.strip(relative_path)
+
     local listeners = M.change_listeners[relative_path]
+
     if not listeners then
         listeners = {}
         M.change_listeners[relative_path] = listeners
     end
+
     table.insert(listeners, callback)
 end
+
+local function update_binding(binding, relative_path)
+    M.cast(M.get_block(relative_path, binding.block_id), binding.obj)
+end
+
+local binding_metatable = { __call = update_binding }
 
 ---Like `M.cast`, but keeps the resulting object up to date: it's automatically recasted in place whenever `relative_path` is hot-reloaded.
 ---@param relative_path string The relative path to the cdf file (without extension)
@@ -206,9 +198,7 @@ end
 function M.bind(relative_path, block_id, class_or_obj)
     local obj = M.cast(M.get_block(relative_path, block_id), class_or_obj)
     if obj then
-        M.on_change(relative_path, function()
-            M.cast(M.get_block(relative_path, block_id), obj)
-        end)
+        M.on_change(relative_path, setmetatable({ block_id = block_id, obj = obj }, binding_metatable))
     end
     return obj
 end

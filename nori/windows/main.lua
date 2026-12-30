@@ -63,12 +63,20 @@ function main:menu()
 
             local preference_window = self.parent:find_window_by_name("preferences") --[[@as nori.window.preferences]]
             if ImGui.MenuItem("Preferences", nil, preference_window.is_open) then
-                preference_window.open_popup_cmd = true
+                preference_window.open_popup_cmd = not preference_window.open_popup_cmd
             end
 
             ImGui.EndMenu()
         end
         if (ImGui.BeginMenu("Edit")) then
+            ImGui.EndMenu()
+        end
+        if (ImGui.BeginMenu("Help")) then
+            local about_window = self.parent:find_window_by_name("about") --[[@as nori.window.about]]
+            if ImGui.MenuItem("About", nil, about_window.is_open) then
+                about_window.is_open = not about_window.is_open
+            end
+
             ImGui.EndMenu()
         end
         ImGui.EndMenuBar()

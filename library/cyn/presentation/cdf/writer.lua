@@ -1,3 +1,5 @@
+local path = require("cyn.presentation.cdf.path")
+
 ---Warning: VERY PROBABLY VERY PROKEN. PROCEED WITH CAUTION
 
 ---@class cyn.cdf.writer
@@ -310,8 +312,9 @@ function writer.write_file(relative_path, blocks)
         return nil, text_or_err
     end
 
-    local path = relative_path .. ".cdf"
-    local f, err = io.open(path, "w")
+    local file_path = path.with_extension(relative_path)
+    local f, err = io.open(file_path, "w")
+
     if not f then
         return nil, err
     end

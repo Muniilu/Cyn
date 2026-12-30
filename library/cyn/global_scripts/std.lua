@@ -19,48 +19,95 @@ end
 
 -------------------------------- Strings
 
+local byte = string.byte
+local sub = string.sub
+local rep = string.rep
+local find = string.find
+local concat = table.concat
+
+local indents = {}
+
+local function get_indent(level)
+	local str = indents[level]
+
+	if not str then
+		str = "\n" .. rep("\t", level)
+		indents[level] = str
+	end
+	return str
+end
+
 ---Prettifies a raw or minified JSON string.
 ---@param str string Raw or minified JSON string.
 ---@return string Prettified JSON string.
 local function json_pretty(str)
-    local ret = {}
-    local indent = '    '
-    local level = 0
-    local in_string = false
-    local escaped = false
+    local out = {}
+	local n = 0
+	local level = 0
+	local in_string = false
+	local escaped = false
+	local start = 1
+	local i = 1
+	local len = #str
 
-    for i = 1, #str do
-        local char = str:sub(i, i)
+	while i <= len do
+		local c = byte(str, i)
 
-        if in_string then
-            ret[#ret + 1] = char
-            if char == '"' and not escaped then
-                in_string = false
-            end
-            escaped = (char == '\\' and not escaped)
-        else
-            if not char:find('%s') then
-                if char == '{' or char == '[' then
-                    level = level + 1
-                    ret[#ret + 1] = char .. '\n' .. indent:rep(level)
-                elseif char == '}' or char == ']' then
-                    level = level - 1
-                    ret[#ret + 1] = '\n' .. indent:rep(level) .. char
-                elseif char == ',' then
-                    ret[#ret + 1] = ',\n' .. indent:rep(level)
-                elseif char == ':' then
-                    ret[#ret + 1] = ': '
-                elseif char == '"' then
-                    in_string = true
-                    ret[#ret + 1] = char
-                else
-                    ret[#ret + 1] = char
-                end
-            end
-        end
-    end
+		if in_string then
+			if escaped then
+				escaped = false
+			elseif c == 92 then -- \
+				escaped = true
+			elseif c == 34 then -- "
+				in_string = false
+			end
+		elseif c == 34 then -- "
+			in_string = true
+		elseif c == 123 or c == 91 then -- { [
+			local _, e = find(str, "^%s*[}%]]", i + 1)
 
-    return table.concat(ret)
+			if e then
+				--empty
+				out[n + 1] = sub(str, start, i)
+				out[n + 2] = sub(str, e, e)
+				n = n + 2
+				start = e + 1
+				i = e
+			else
+				level = level + 1
+				out[n + 1] = sub(str, start, i)
+				out[n + 2] = get_indent(level)
+				n = n + 2
+				start = i + 1
+			end
+		elseif c == 125 or c == 93 then -- } ]
+			level = level - 1
+			out[n + 1] = sub(str, start, i - 1)
+			out[n + 2] = get_indent(level)
+			n = n + 2
+			start = i
+		elseif c == 44 then -- ,
+			out[n + 1] = sub(str, start, i)
+			out[n + 2] = get_indent(level)
+			n = n + 2
+			start = i + 1
+		elseif c == 58 then -- :
+			out[n + 1] = sub(str, start, i)
+			out[n + 2] = " "
+			n = n + 2
+			start = i + 1
+		elseif c == 32 or c == 9 or c == 10 or c == 13 then --whitespace outside strings
+			out[n + 1] = sub(str, start, i - 1)
+			n = n + 1
+			start = i + 1
+		end
+
+		i = i + 1
+	end
+
+	out[n + 1] = sub(str, start)
+
+	return concat(out)
 end
 
 string.json_pretty = json_pretty

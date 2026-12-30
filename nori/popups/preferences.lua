@@ -49,7 +49,7 @@ function preferences:render()
             ImGui.BeginChild("Controls", ImGui.GetContentRegionAvail())
             do
                 if self.selected_nav_tab == 1 then
-                    ImGui.Text("TODO: General")
+                    self:general_tab(just_opened or lastNavTab ~= self.selected_nav_tab)
                 elseif self.selected_nav_tab == 2 then
                     ImGui.Text("TODO: Interface")
                 elseif self.selected_nav_tab == 3 then
@@ -71,7 +71,62 @@ function preferences:render()
     end
 end
 
-function preferences:menu()
+---@param entered boolean
+function preferences:general_tab(entered)
+    ImGui.PushItemWidth(ImGui.GetTextLineHeight() * 10)
+
+    ImGui.SeparatorText("Files")
+    do
+        local changed, new_val = ImGui.Checkbox("Remember last opened files", self.parent.config.remember_open_files)
+        if changed then
+            self.parent.config.remember_open_files = new_val
+            self.parent.dirty_config = true
+        end
+
+        local changed, new_val = ImGui.Checkbox("Save backup of files", self.parent.config.save_backups)
+        if changed then
+            self.parent.config.save_backups = new_val
+            self.parent.dirty_config = true
+        end
+
+        ImGui.SameLine()
+        ImGui.TextDisabled("(?)")
+        if ImGui.BeginItemTooltip() then
+            ImGui.PushTextWrapPos(ImGui.GetFontSize() * 20.0)
+            ImGui.TextWrapped("When you save a file, enabling this will make Nori move the previously saved version of the file to a different file which serves as the backup.\n\nWith no backup directory given, the backup will save in the same directory and appended with a tilde (~) at the end.")
+            ImGui.PopTextWrapPos()
+            ImGui.EndTooltip()
+        end
+
+        ImGui.AlignTextToFramePadding()
+        ImGui.Text("Backup directory")
+        ImGui.SameLine()
+
+        --TODO: Implement FileBrowser
+        ImGui.Text("TODO: Implement FileBrowser")
+
+        local changed, new_val = ImGui.Combo("Backup overwrite policy", self.parent.config.backup_policy, "Move to trash\0Delete\0")
+        if changed then
+            self.parent.config.backup_policy = new_val
+            self.parent.dirty_config = true
+        end
+
+        ImGui.SameLine()
+        ImGui.TextDisabled("(?)")
+        if ImGui.BeginItemTooltip() then
+            ImGui.PushTextWrapPos(ImGui.GetFontSize() * 20.0)
+            ImGui.TextWrapped("When creating a backup of a file that already has a backup, this controls what should be done to the old file before creating the new backup.")
+            ImGui.PopTextWrapPos()
+            ImGui.EndTooltip()
+        end
+
+        ImGui.Separator()
+    end
+
+    ImGui.SeparatorText("Miscellaneous")
+    do
+
+    end
 end
 
 return preferences

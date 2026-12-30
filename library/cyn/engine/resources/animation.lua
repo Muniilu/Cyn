@@ -68,19 +68,19 @@ end
 ---@param a number? horizontal size of collision
 ---@param b number? vertical size of collision (same as `a` if nil.)
 ---@param rect boolean? whether to use rectangular collision instead of circular.
+---@param name string? unique name for the animation.
 ---@return resource.animation Animation
-function M.from_texture(tex, x, y, width, height, cols, rows, interval, a, b, rect)
+function M.from_texture(tex, x, y, width, height, cols, rows, interval, a, b, rect, name)
     local img = MakeInstance(M)
-    local name
 
     if type(tex) == "string" then
         local w, h = lstg.GetTextureSize(tex)
-        name = common.get_typed_name("ani", tex)
+        name = common.get_typed_name("ani", name or tex)
         lstg.LoadAnimation(name, tex, x, y, width, height, cols, rows, interval, a or 0, b or a or 0, rect or false)
         img.width = w
         img.height = h
     elseif type(tex) == "table" and (getmetatable(tex) == texture or getmetatable(tex) == render_target) then
-        name = common.get_typed_name("ani", tex.name)
+        name = common.get_typed_name("ani", name or tex.name)
         lstg.LoadAnimation(name, tex.name, x, y, width, height, cols, rows, interval, a or 0, b or a or 0, rect or false)
         img.width = tex.width
         img.height = tex.height
@@ -114,9 +114,11 @@ end
 -------------- State
 
 ---@param blendmode BlendMode
+---@return self
 function M:set_blendmode(blendmode)
     self.blendmode = blendmode
     lstg.SetAnimationState(self.name, blendmode)
+    return self
 end
 
 ---Changes the color of the image.
@@ -124,15 +126,19 @@ end
 ---@param color2 lstg.Color?
 ---@param color3 lstg.Color?
 ---@param color4 lstg.Color?
+---@return self
 function M:set_color(color1, color2, color3, color4)
     lstg.SetAnimationState(self.name, self.blendmode, color1, color2 or color1, color3 or color1, color4 or color1)
+    return self
 end
 
 ---Sets the scale of this animation.
 ---This scale will be applied to all rendering operations WITH hscale and vscale.
 ---@param scale number
+---@return self
 function M:set_scale(scale)
     lstg.SetAnimationScale(self.name, scale)
+    return self
 end
 ---Returns the scale of this animation.
 ---@return number
@@ -142,9 +148,11 @@ end
 
 ---Sets the sampler state of this animation.
 ---@param sampler_state SamplerState
+---@return self
 function M:set_sampler_state(sampler_state)
     local name_tex = common.get_typed_name("tex", self.name)
     lstg.SetTextureSamplerState(name_tex, sampler_state)
+    return self
 end
 
 -------------- Rendering

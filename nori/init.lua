@@ -3,6 +3,8 @@ Hi
 You won't find much here, it's mainly the editor itself.
 
 Yeah uh sorry but Nori isn't really modular, it's built for a purpose, the only modular part are the nodes and extensions.
+
+TODO: Make Nori not being able to crash the engine. This should be the only part of Cyn/Yeva to not being able to crash. It throws errors, not crashes.
 ]]
 
 local bor = bit.bor
@@ -79,6 +81,9 @@ local M = {
 
     ---@type nori.config
     config = {},
+
+    ---If true, will trigger a config save at the end of the frame.
+    dirty_config = false,
 }
 
 ---Initializes the Nori editor's states and loads the Framework dependencies
@@ -104,6 +109,7 @@ function M:initialize()
     ---Popups
 
     self:add_window(require("nori.popups.preferences"))
+    self:add_window(require("nori.popups.about"))
 
     ---
 
@@ -160,6 +166,11 @@ function M:layout()
     end
 
     self:editor_windows()
+
+    if self.dirty_config then
+        self.dirty_config = false
+        self:write_config()
+    end
 end
 
 function M:editor_windows()
@@ -176,7 +187,7 @@ end
 
 --#region Nori's Configuration
 
-local config_path = "nori/config" --Working with CDF, so no extension, but it's "config.cdf" here
+local config_path = "nori/config.cdf"
 
 ---@class nori.config
 local default_config = {
@@ -184,6 +195,12 @@ local default_config = {
 
     ---@type string[] List of paths to files.
     last_opened_files = {},
+
+    save_backups = false,
+
+    backup_directory = "",
+
+    backup_policy = 0, --0: Move to trash, 1: Delete
 }
 
 local function strip_metadata(block)
@@ -220,7 +237,7 @@ end
 
 ---Loads the Nori config from the cdf file. Creates it if it doesn't exist.
 function M:load_config()
-    local f = io.open(config_path .. ".cdf", "r")
+    local f = io.open(config_path, "r")
     if not f then
         lstg.Log(LOG.WARN, "Nori config file not found, creating it with the default config.")
         self.config = strip_metadata(default_config)

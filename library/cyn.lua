@@ -2,6 +2,8 @@
 lstg = lstg or {}
 --If that fallback triggers, what the FUCK?????
 
+CynVersion = "0.10a"
+
 require("cyn.global_scripts.std") --Only thing loaded by default aside from the main loop.
 
 require("cyn.engine.mainloop")

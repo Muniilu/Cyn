@@ -88,7 +88,9 @@ local M = {
     ---@type table<string, string> module name -> last known view id, tracks what loadViews has already registered
     loaded_modules = {}
 }
-Cyn.imgui_manager = M
+if Cyn ~= nil then
+    Cyn.imgui_manager = M
+end
 
 ---@param view cyn.debug.view
 function M:addView(view)

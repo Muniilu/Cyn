@@ -21,7 +21,7 @@ function entry:init()
             power:new(-100, 220)
             large_power:new(100, 220)
 
-            bullets.fire("arrow_big", bullets.colors.RED, 0, 0, 1.8, -45, false)
+            bullets.fire("square", lstg.Color(255, 255, 0, 0), 0, 0, 1.8, -45, false)
 
             task.wait(30)
         end

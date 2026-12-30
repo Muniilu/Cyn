@@ -68,7 +68,9 @@ function M:init()
         { { -36, -12, -16, 20 }, { -16, -32, -6, 28 }, { 16, -32, 6, 28 }, { 36, -12, 16, 20 } },
     }
 
+    --This creates the formations for supports.
     supports:make_formation(
+        -- Each table is a different power level with the corresponding number of supports.
         { { power = 0, count = 0 }, { power = 100, count = 1 }, { power = 200, count = 2 }, { power = 300, count = 3 }, { power = 400, count = 4 } },
         function(index, count, focused)
             local entry = orb_positions[count + 1][index]

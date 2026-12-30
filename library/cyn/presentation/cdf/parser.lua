@@ -49,45 +49,45 @@ end
 
 local resolve_namespace_ref
 
+local function substitute_refs(str, pattern, kind, stack, id_map, namespaces, namespace_overrides)
+    local parts = {}
+    local pos = 1
+    while true do
+        local first, last, a, b, c = str:find(pattern, pos)
+        if not first then break end
+
+        local target, key, unresolved
+        if kind == "id" then
+            target, key = id_map[a], b
+            unresolved = string.format("{unresolved:#%s.%s}", a, b)
+        elseif kind == "ancestor" then
+            target, key = stack[#stack - #a], b
+            unresolved = string.format("{unresolved:%s%s}", a, b)
+        elseif kind == "current" then
+            target, key = stack[#stack], a
+            unresolved = string.format("{unresolved:%s}", a)
+        else
+            target, key = resolve_namespace_ref(a .. "." .. b, namespaces, namespace_overrides), c
+            unresolved = string.format("{unresolved:%s.%s.%s}", a, b, c)
+        end
+
+        parts[#parts + 1] = str:sub(pos, first - 1)
+        parts[#parts + 1] = target and target[key] ~= nil and tostring(target[key]) or unresolved
+        pos = last + 1
+    end
+    parts[#parts + 1] = str:sub(pos)
+    return table.concat(parts)
+end
+
 local function resolve_refs(str, stack, id_map, namespaces, namespace_overrides)
-    --{#id.key}, lookup by id anywhere in the file
-    str = str:gsub("{#([%w_]+)%.([%w_]+)}", function(id, key)
-        local target = id_map[id]
-        if not target or target[key] == nil then
-            return string.format("{unresolved:#%s.%s}", id, key)
-        end
-        return tostring(target[key])
-    end)
-
-    --{.key} / {..key} / ... , N levels up the ancestor chain
-    str = str:gsub("{(%.+)([%w_]+)}", function(dots, key)
-        local levels = #dots
-        local ancestor = stack[#stack - levels]
-        if not ancestor or ancestor[key] == nil then
-            return string.format("{unresolved:%s%s}", dots, key)
-        end
-        return tostring(ancestor[key])
-    end)
-
-    --{key}, zero dots, the current block's own property
-    str = str:gsub("{([%w_]+)}", function(key)
-        local current = stack[#stack]
-        if not current or current[key] == nil then
-            return string.format("{unresolved:%s}", key)
-        end
-        return tostring(current[key])
-    end)
-
-    --{Alias.Type.key}, lookup field on namespace
-    str = str:gsub("{([%w_]+)%.([%w_]+)%.([%w_]+)}", function(alias, ty, key)
-        local target = resolve_namespace_ref(alias .. "." .. ty, namespaces, namespace_overrides)
-        if not target or target[key] == nil then
-            return string.format("{unresolved:%s.%s.%s}", alias, ty, key)
-        end
-        return tostring(target[key])
-    end)
-
-    return str
+    str = substitute_refs(str, "{#([%w_]+)%.([%w_]+)}", "id",
+        stack, id_map, namespaces, namespace_overrides)
+    str = substitute_refs(str, "{(%.+)([%w_]+)}", "ancestor",
+        stack, id_map, namespaces, namespace_overrides)
+    str = substitute_refs(str, "{([%w_]+)}", "current",
+        stack, id_map, namespaces, namespace_overrides)
+    return substitute_refs(str, "{([%w_]+)%.([%w_]+)%.([%w_]+)}", "namespace",
+        stack, id_map, namespaces, namespace_overrides)
 end
 
 --#endregion
