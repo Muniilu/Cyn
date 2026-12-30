@@ -82,11 +82,17 @@ end
 local old_remove_res = lstg.RemoveResource
 
 ---Removes a resource by name and type from the given pool.
+---Clears the whole pool if only `pool` is given.
 ---@param pool string
----@param restype ResourceTypes
----@param resname string
+---@param restype ResourceTypes?
+---@param resname string?
 ---@diagnostic disable-next-line: duplicate-set-field
 function lstg.RemoveResource(pool, restype, resname)
+    if restype == nil and resname == nil then
+        old_remove_res(pool)
+        return
+    end
+
     local t = M.ENUM_RES_TYPE[restype]
     if t == nil then
         error("Invalid resource type: " .. tostring(restype))

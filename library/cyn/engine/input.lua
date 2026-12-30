@@ -67,21 +67,21 @@ function M:refresh()
 end
 
 ---Returns `true` while the key is pressed down.
----@param action string e.g. "Shoot"
+---@param action string e.g. "shoot"
 ---@return boolean is_down
 function M:is_down(action)
     return keyState[action] or false
 end
 
 ---Returns true only on the first frame the key is pressed.
----@param action string e.g. "Shoot"
+---@param action string e.g. "shoot"
 ---@return boolean is_pressed
 function M:is_pressed(action)
     return keyState[action] and not keyStatePrev[action] or false
 end
 
 ---Returns true only on the first frame the key is released.
----@param action string e.g. "Shoot"
+---@param action string e.g. "shoot"
 ---@return boolean is_released
 function M:is_released(action)
     return keyStatePrev[action] and not keyState[action] or false

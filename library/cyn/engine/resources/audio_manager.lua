@@ -38,7 +38,7 @@ function audio_manager.load_se()
             res:set_volume(v)
             audio_manager.sounds[k] = res
         else
-            lstg.Log(LOG.ERROR, "Failed to load sound effect " .. k .. " from " .. full_path)
+            error("Failed to load sound effect " .. k .. " from " .. full_path)
         end
     end
 end
@@ -52,7 +52,7 @@ function audio_manager.play_se(name, volume, pan)
     if sound then
         sound:play(volume, pan)
     else
-        lstg.Log(LOG.ERROR, "Sound effect " .. name .. " not found.")
+        error("Sound effect " .. name .. " not found.")
     end
 end
 

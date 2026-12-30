@@ -19,8 +19,8 @@
             "preserve": true
         },
         "file": {
-            "enable": false,
-            "threshold": "info",
+            "enable": true,
+            "threshold": "debug",
             "path": "game.log"
         },
         "rolling_file": {

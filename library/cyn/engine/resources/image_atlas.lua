@@ -26,6 +26,7 @@ function M.from_file(path, mipmap)
 
     local atlas = MakeInstance(M)
     atlas.name = name_tex
+    atlas.parts = {}
     return atlas
 end
 
@@ -42,6 +43,7 @@ function M.from_texture(tex)
     end
 
     atlas.name = name
+    atlas.parts = {}
     return atlas
 end
 

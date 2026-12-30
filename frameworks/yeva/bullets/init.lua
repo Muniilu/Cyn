@@ -322,7 +322,6 @@ function bullet_break:init(x, y, color)
     self.vscale = s
     self.rot = ran:Float(0, 360)
     self.color = color
-    audio.play_se("etbreak", 0.6)
 end
 function bullet_break:frame()
     if self.timer >= 23 then
